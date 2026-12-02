@@ -100,7 +100,7 @@ button.x{background:none;color:var(--danger);padding:7px 10px}
 <script>
 (function(){
   var KEY = "undangan-app-v1";
-  var DEFAULT_TPL = "Om Swastyastu, \n\ Kepada Yth. {nama}, \n\ Dengan penuh hormat kami mengundang {nama} untuk hadir pada acara pawiwahan kami. \n\ Detail undangan dapat dilihat melalui tautan berikut: \n{link}\n\nTerima kasih. \n\n Merupakan kebahagiaan bagi kami apabila berkenan hadir. Matur suksma.";
+  var DEFAULT_TPL = "Om Swastyastu, \n\Kepada Yth. {nama}, \n\Dengan penuh hormat kami mengundang {nama} untuk hadir pada acara pawiwahan kami. \n\Detail undangan dapat dilihat melalui tautan berikut: \n{link}\n\nMerupakan kebahagiaan bagi kami apabila berkenan hadir. Matur suksma.";
   var state = { base:"", param:"untuk", tpl:DEFAULT_TPL, guests:[] };
 
   var $ = function(id){ return document.getElementById(id); };
@@ -133,7 +133,7 @@ button.x{background:none;color:var(--danger);padding:7px 10px}
 
   function validate(){
     var ok = !state.base.trim() || !!makeLink("tes");
-    els.err.textContent = ok ? "" : "Link tidak valid. Contoh: https://contoh.github.io/undangan/";
+    els.err.textContent = ok ? "" : "Link tidak valid. Contoh: https://krisna-digital.github.io/undangan/";
     var sample = makeLink("Nama Tamu");
     els.preview.textContent = sample || "…/?" + (state.param || "untuk") + "=Nama+Tamu";
     return ok;
