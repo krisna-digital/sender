@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirim Undangan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF2F0; --card:#FFFFFF; --ink:#18262B; --muted:#5C6E73; --line:#D3DDDA;
+  --accent:#1F6F5C; --accent-ink:#FFFFFF; --wa:#1E8E4E; --danger:#B3392F; --soft:#E0EBE7;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#101A1C; --card:#172326; --ink:#E6EFEC; --muted:#93A6A6; --line:#2A3C40;
+    --accent:#4DB89C; --accent-ink:#0B1A17; --wa:#3CB371; --danger:#E5746A; --soft:#1F3236;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;padding:24px 16px 64px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:clamp(28px,6vw,40px);font-weight:800;letter-spacing:-.02em;margin:8px 0 4px}
+.sub{color:var(--muted);margin:0 0 24px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 12px;font-weight:600}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+textarea{min-height:90px;resize:vertical}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink)}
+button.ghost{background:var(--soft);color:var(--ink)}
+button.wa{background:var(--wa);color:#fff}
+button.sm{padding:7px 12px;font-size:14px}
+button.x{background:none;color:var(--danger);padding:7px 10px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.guest{border-top:1px solid var(--line);padding:14px 0}
+.guest:first-of-type{border-top:0}
+.name{font-weight:600}
+.link{font-size:13px;color:var(--muted);word-break:break-all;margin:2px 0 10px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:20px 0}
+.err{color:var(--danger);font-size:14px;margin:8px 0 0;min-height:1em}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Kirim Undangan</h1>
+  <p class="sub">Tempel link undangan, tambahkan nama tamu, lalu kirim link personal ke masing-masing.</p>
+
+  <section>
+    <h2>Link undangan</h2>
+    <label for="base">Link dasar</label>
+    <input id="base" type="url" inputmode="url" placeholder="https://contoh.github.io/undangan/" autocomplete="off">
+    <label for="param">Nama parameter</label>
+    <input id="param" type="text" value="untuk" autocomplete="off">
+    <p class="hint">Hasil: <code id="preview">…/?untuk=Nama+Tamu</code></p>
+    <p class="err" id="err" role="alert"></p>
+  </section>
+
+  <section>
+    <h2>Pesan WhatsApp</h2>
+    <label for="tpl">Isi pesan</label>
+    <textarea id="tpl"></textarea>
+    <p class="hint">Gunakan <code>{nama}</code> dan <code>{link}</code>; keduanya diganti otomatis.</p>
+  </section>
+
+  <section>
+    <h2>Tambah tamu</h2>
+    <div class="row">
+      <input id="one" type="text" placeholder="Nama tamu, mis. Budi Santoso" autocomplete="off">
+      <button id="addOne">Tambah</button>
+    </div>
+    <label for="many">Atau tempel banyak nama (satu nama per baris)</label>
+    <textarea id="many" placeholder="Budi Santoso&#10;Siti Aminah&#10;Keluarga Pak Dedi"></textarea>
+    <div style="margin-top:8px"><button class="ghost" id="addMany">Tambah semua</button></div>
+  </section>
+
+  <section>
+    <div class="head">
+      <h2 style="margin:0">Daftar tamu (<span id="count">0</span>)</h2>
+      <div class="acts">
+        <button class="ghost sm" id="copyAll">Salin semua link</button>
+        <button class="ghost sm" id="clear">Hapus semua</button>
+      </div>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  var KEY = "undangan-app-v1";
+  var DEFAULT_TPL = "Kepada Yth. {nama},\n\nDengan hormat, kami mengundang Anda untuk hadir di acara kami. Detail lengkap ada di link berikut:\n{link}\n\nTerima kasih.";
+  var state = { base:"", param:"untuk", tpl:DEFAULT_TPL, guests:[] };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var els = { base:$("base"), param:$("param"), tpl:$("tpl"), one:$("one"), many:$("many"),
+              list:$("list"), count:$("count"), preview:$("preview"), err:$("err"), toast:$("toast") };
+
+  function load(){
+    try { var s = JSON.parse(localStorage.getItem(KEY)); if (s) state = Object.assign(state, s); } catch(e){}
+  }
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+  }
+
+  function toast(msg){
+    els.toast.textContent = msg; els.toast.classList.add("show");
+    clearTimeout(toast.t); toast.t = setTimeout(function(){ els.toast.classList.remove("show"); }, 1600);
+  }
+
+  // Membuat link: spasi menjadi "+", mis. ?untuk=aku+kamu
+  function makeLink(name){
+    var raw = state.base.trim();
+    if (!raw) return "";
+    if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+    var url;
+    try { url = new URL(raw); } catch(e){ return ""; }
+    var p = (state.param.trim() || "untuk");
+    url.searchParams.set(p, name.trim().replace(/\s+/g," "));
+    return url.toString();
+  }
+
+  function validate(){
+    var ok = !state.base.trim() || !!makeLink("tes");
+    els.err.textContent = ok ? "" : "Link tidak valid. Contoh: https://contoh.github.io/undangan/";
+    var sample = makeLink("Nama Tamu");
+    els.preview.textContent = sample || "…/?" + (state.param || "untuk") + "=Nama+Tamu";
+    return ok;
+  }
+
+  function message(name, link){
+    return state.tpl.replace(/\{nama\}/g, name).replace(/\{link\}/g, link);
+  }
+
+  function copy(text, okMsg){
+    function fallback(){
+      var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t);
+      t.select(); try { document.execCommand("copy"); toast(okMsg); } catch(e){ toast("Gagal menyalin"); }
+      document.body.removeChild(t);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function(){ toast(okMsg); }, fallback);
+    } else fallback();
+  }
+
+  function render(){
+    validate();
+    els.count.textContent = state.guests.length;
+    els.list.innerHTML = "";
+    if (!state.guests.length){
+      var e = document.createElement("div"); e.className = "empty";
+      e.textContent = "Belum ada tamu. Tambahkan nama di atas."; els.list.appendChild(e); return;
+    }
+    state.guests.forEach(function(name, i){
+      var link = makeLink(name);
+      var d = document.createElement("div"); d.className = "guest";
+
+      var n = document.createElement("div"); n.className = "name"; n.textContent = name;
+      var l = document.createElement("div"); l.className = "link";
+      l.textContent = link || "Isi link undangan terlebih dahulu";
+
+      var a = document.createElement("div"); a.className = "acts";
+      function btn(txt, cls, fn){
+        var b = document.createElement("button"); b.className = cls; b.textContent = txt;
+        b.addEventListener("click", fn); a.appendChild(b); return b;
+      }
+      btn("Salin link","ghost sm",function(){ if(!link) return toast("Isi link dasar dulu"); copy(link,"Link disalin"); });
+      btn("Salin pesan","ghost sm",function(){ if(!link) return toast("Isi link dasar dulu"); copy(message(name,link),"Pesan disalin"); });
+      btn("Kirim WhatsApp","wa sm",function(){
+        if(!link) return toast("Isi link dasar dulu");
+        window.open("https://wa.me/?text=" + encodeURIComponent(message(name,link)), "_blank", "noopener");
+      });
+      btn("Hapus","x",function(){ state.guests.splice(i,1); save(); render(); });
+
+      d.appendChild(n); d.appendChild(l); d.appendChild(a); els.list.appendChild(d);
+    });
+  }
+
+  function addNames(arr){
+    var added = 0;
+    arr.forEach(function(raw){
+      var n = raw.trim().replace(/\s+/g," ");
+      if (n && state.guests.indexOf(n) === -1){ state.guests.push(n); added++; }
+    });
+    save(); render();
+    return added;
+  }
+
+  els.base.addEventListener("input", function(){ state.base = els.base.value; save(); render(); });
+  els.param.addEventListener("input", function(){ state.param = els.param.value; save(); render(); });
+  els.tpl.addEventListener("input", function(){ state.tpl = els.tpl.value; save(); });
+
+  function addOne(){
+    var n = addNames([els.one.value]);
+    if (n) els.one.value = ""; else if (els.one.value.trim()) toast("Nama sudah ada");
+    els.one.focus();
+  }
+  $("addOne").addEventListener("click", addOne);
+  els.one.addEventListener("keydown", function(e){ if (e.key === "Enter") addOne(); });
+  $("addMany").addEventListener("click", function(){
+    var n = addNames(els.many.value.split(/\r?\n/));
+    els.many.value = ""; toast(n + " tamu ditambahkan");
+  });
+  $("copyAll").addEventListener("click", function(){
+    if (!state.guests.length) return toast("Belum ada tamu");
+    if (!makeLink("x")) return toast("Isi link dasar dulu");
+    copy(state.guests.map(function(n){ return n + "\t" + makeLink(n); }).join("\n"), "Semua link disalin");
+  });
+  $("clear").addEventListener("click", function(){
+    if (state.guests.length && confirm("Hapus semua tamu?")){ state.guests = []; save(); render(); }
+  });
+
+  load();
+  els.base.value = state.base; els.param.value = state.param; els.tpl.value = state.tpl;
+  render();
+})();
+</script>
+</body>
+</html>
